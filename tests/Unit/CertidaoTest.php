@@ -8,9 +8,9 @@ use Capibr\Core\Contracts\ReasonCode;
 use Capibr\Core\Exceptions\ValidationException;
 
 /**
- * Check digits of a 30-digit base, written independently of the validator: D1 weighs the
- * base 31 down to 2, D2 weighs the base plus D1 32 down to 2, each digit is
- * (sum x 10) % 11 with 10 read as 1.
+ * Dígitos verificadores de uma base de 30 dígitos, escritos sem depender do validador:
+ * o D1 pondera a base de 31 a 2, o D2 pondera a base mais o D1 de 32 a 2, e cada dígito
+ * é (soma x 10) % 11, com 10 lido como 1.
  */
 function certidaoWithCheckDigits(string $base): string
 {
@@ -34,7 +34,7 @@ const CERTIDAO_SAMPLE = '00188301551987100018050000056665';
 describe(Certidao::class, function () {
 
     it('validates the official CRC sample matrícula', function () {
-        // From the CRC Nacional Annex IV worked example (verified by code).
+        // Do exemplo resolvido do Anexo IV da CRC Nacional (conferido por código).
         expect((new Certidao(CERTIDAO_SAMPLE))->isValid())->toBeTrue();
     });
 
@@ -56,7 +56,7 @@ describe(Certidao::class, function () {
     });
 
     it('exposes the certificate kind via meta.type (book-type digit)', function () {
-        // The sample is a Livro A (birth); flipping the book-type digit changes the kind.
+        // A amostra é de Livro A (nascimento); trocar o dígito do tipo de livro muda o tipo.
         expect((new Certidao(CERTIDAO_SAMPLE))->validate()->meta?->type)->toBe('birth');
     });
 
@@ -71,7 +71,7 @@ describe(Certidao::class, function () {
     });
 
     it('rejects a wrong D1 even when D2 is consistent with it', function () {
-        // D1 is 7 where 6 is expected; D2 was recomputed over the corrupted D1.
+        // O D1 é 7 onde se espera 6; o D2 foi recalculado sobre o D1 corrompido.
         expect((new Certidao('00188301551987100018050000056673'))->validate()->reason)
             ->toBe(ReasonCode::BadCheckDigit);
     });
@@ -82,7 +82,7 @@ describe(Certidao::class, function () {
     });
 
     it('maps a Mod-11 remainder of 10 to a check digit of 1', function () {
-        // D1 raw remainder is 10, so the expected digit is 1; then the same for D2.
+        // O resto bruto do D1 é 10, então o dígito esperado é 1; depois, o mesmo para o D2.
         expect((new Certidao('00000101551987100018050000056615'))->isValid())->toBeTrue()
             ->and((new Certidao('00000501551987100018050000056651'))->isValid())->toBeTrue();
     });
@@ -100,11 +100,11 @@ describe(Certidao::class, function () {
             ['00188301551987400018050000056615', 'death'],
             ['00188301551987500018050000056643', 'stillbirth'],
             ['00188301551987700018050000056632', 'other'],
-            ['00188301551987600018050000056698', null], // unmapped book type
+            ['00188301551987600018050000056698', null], // tipo de livro sem correspondência
         ];
 
-        foreach ($kinds as [$matricula, $kind]) {
-            $result = (new Certidao($matricula))->validate();
+        foreach ($kinds as [$number, $kind]) {
+            $result = (new Certidao($number))->validate();
             expect($result->valid)->toBeTrue()
                 ->and($result->meta?->type)->toBe($kind);
         }
@@ -144,7 +144,7 @@ describe(Certidao::class, function () {
     });
 
     it('accepts the all-zero matrícula (the check digits of zero are zero)', function () {
-        // Unlike CPF and CNPJ, no repeated sequence is reserved for the matrícula.
+        // Ao contrário de CPF e CNPJ, nenhuma sequência repetida é reservada na matrícula.
         expect((new Certidao(str_repeat('0', 32)))->isValid())->toBeTrue();
     });
 
@@ -164,7 +164,7 @@ describe(Certidao::class, function () {
     });
 
     it('removes non-ASCII characters, digits of other scripts included', function () {
-        // U+0661 is ARABIC-INDIC DIGIT ONE: not an ASCII digit, so it is removed (as in TypeScript).
+        // U+0661 é ARABIC-INDIC DIGIT ONE: não é dígito ASCII, então é removido (como no TypeScript).
         expect((new Certidao(CERTIDAO_SAMPLE . "\u{0661}"))->validate()->normalized)->toBe(CERTIDAO_SAMPLE)
             ->and((new Certidao('é' . CERTIDAO_SAMPLE))->isValid())->toBeTrue();
     });

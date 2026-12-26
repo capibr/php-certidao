@@ -11,19 +11,19 @@ use Capibr\Core\Contracts\ValidationResult;
 use Capibr\Core\Support\Random;
 
 /**
- * Validates the matrícula of Brazilian civil registry certificates (birth, marriage and
- * death), the nationwide 32-digit number of CNJ Provimento 63/2017, consolidated by
+ * Valida a matrícula das certidões do registro civil (nascimento, casamento e óbito),
+ * o número nacional de 32 dígitos do Provimento CNJ 63/2017, consolidado pelo
  * Provimento 149/2023.
  *
- * Layout (32 digits): CNS of the registry office (6), acervo (2), RCPN (2), year (4),
- * book type (1), book (5), sheet (3), term (7), D1 (1), D2 (1).
+ * Layout (32 dígitos): CNS do cartório (6), acervo (2), RCPN (2), ano (4), tipo do
+ * livro (1), livro (5), folha (3), termo (7), D1 (1), D2 (1).
  *
- * Check digits use Mod-11 with a x10 step: each digit is (weighted sum x 10) % 11, where a
- * remainder of 10 gives 1. Not to be confused with the 20-digit judicial process number or
- * the real-estate CNM, which use Mod-97.
+ * Os dígitos verificadores usam módulo 11 com um passo x10: cada dígito é
+ * (soma ponderada x 10) % 11, em que resto 10 dá 1. Não confundir com o número de
+ * processo judicial de 20 dígitos nem com o CNM dos imóveis, que usam módulo 97.
  *
- * Use it as an object (`(new Certidao($value))->validate()`, with allow and deny lists)
- * or through the static shortcuts, which mirror the TypeScript helpers:
+ * Use como objeto (`(new Certidao($value))->validate()`, com listas de permissão e de bloqueio)
+ * ou pelos atalhos estáticos, que espelham os auxiliares do TypeScript:
  *
  * | PHP                           | TypeScript    |
  * | ----------------------------- | ------------- |
@@ -37,7 +37,7 @@ use Capibr\Core\Support\Random;
  */
 final class Certidao extends AbstractValidatableDocument
 {
-    /** Book-type digit (position 15) to certificate kind. */
+    /** Dígito do tipo de livro (posição 15) para o tipo de certidão. */
     private const BOOK_TYPES = [
         '1' => 'birth',      // Livro A
         '2' => 'marriage',   // Livro B
@@ -47,36 +47,37 @@ final class Certidao extends AbstractValidatableDocument
         '7' => 'other',      // Livro E
     ];
 
-    /** Validates $value and returns the rich result; meta->type holds the certificate kind. */
+    /** Valida $value e devolve o resultado completo; meta->type traz o tipo de certidão. */
     public static function validateValue(string $value): ValidationResult
     {
         return (new self($value))->validate();
     }
 
-    /** True when $value is a valid 32-digit matrícula, with or without separators. */
+    /** True quando $value é uma matrícula válida de 32 dígitos, com ou sem separadores. */
     public static function isValidValue(string $value): bool
     {
         return (new self($value))->isValid();
     }
 
-    /** The matrícula has no canonical mask: returns the digits only, like stripValue(). */
+    /** A matrícula não tem máscara canônica: devolve só os dígitos, como stripValue(). */
     public static function formatValue(string $value): string
     {
         return (new self($value))->format();
     }
 
-    /** Removes every character that is not a digit. */
+    /** Remove todo caractere que não é dígito. */
     public static function stripValue(string $value): string
     {
         return (new self($value))->strip();
     }
 
     /**
-     * Generates a valid 32-digit matrícula: a random registry office code, acervo 01,
-     * RCPN 55, a year from 1976 to 2025, one of the known book types, a random book, sheet
-     * and term, then both check digits. For fixtures only: it does not point to a real record.
+     * Gera uma matrícula válida de 32 dígitos: um código de cartório sorteado, acervo 01,
+     * RCPN 55, um ano de 1976 até o ano corrente (pelo relógio, em UTC), um dos tipos de
+     * livro conhecidos, livro, folha e termo sorteados e, por fim, os dois dígitos
+     * verificadores. Só para dados de teste: não aponta para um registro real.
      *
-     * @return string A number that always passes {@see validate()}.
+     * @return string Um número que sempre passa em {@see validate()}.
      */
     public static function generate(): string
     {
@@ -84,7 +85,7 @@ final class Certidao extends AbstractValidatableDocument
         $base = Random::randomDigits(6)
             . '01'
             . '55'
-            . Random::randomInt(1976, 2025)
+            . Random::randomInt(1976, (int) gmdate('Y'))
             . $bookTypes[Random::randomInt(0, count($bookTypes) - 1)]
             . Random::randomDigits(5)
             . Random::randomDigits(3)
@@ -104,7 +105,6 @@ final class Certidao extends AbstractValidatableDocument
     {
         $digits = $this->sanitize($this->raw());
 
-        // A matrícula has exactly 32 digits.
         if (strlen($digits) !== 32) {
             return ReasonCode::WrongLength;
         }
@@ -119,15 +119,15 @@ final class Certidao extends AbstractValidatableDocument
         return null;
     }
 
-    /** Certificate kind from the book-type digit (position 15); null for an unmapped digit. */
+    /** Tipo de certidão pelo dígito do tipo de livro (posição 15); null para um dígito sem tipo. */
     protected function extractMeta(string $normalized): DocumentMeta
     {
         return new DocumentMeta(type: self::BOOK_TYPES[$normalized[14]] ?? null);
     }
 
     /**
-     * Mod-11 x10 check digit: weighted sum of $digits with descending weights from
-     * $startWeight down to 2, then (sum x 10) % 11; a remainder of 10 gives 1.
+     * Dígito verificador de módulo 11 com passo x10: soma ponderada de $digits com pesos
+     * decrescentes de $startWeight até 2, depois (soma x 10) % 11; resto 10 dá 1.
      */
     private static function checkDigit(string $digits, int $startWeight): int
     {

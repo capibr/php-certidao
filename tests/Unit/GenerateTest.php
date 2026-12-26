@@ -6,8 +6,8 @@ use Capibr\Certidao\Certidao;
 use Capibr\Core\Support\Random;
 
 /**
- * Makes Random::randomInt() return $numbers in order, then fall back to random_int().
- * Returns a counter of how many numbers were drawn.
+ * Faz Random::randomInt() devolver $numbers em ordem e depois voltar a random_int().
+ * Devolve um contador de quantos números foram sorteados.
  *
  * @param list<int> $numbers
  * @return ArrayObject<int, int>
@@ -42,25 +42,26 @@ describe('Certidao::generate()', function () {
         }
     });
 
-    it('uses acervo 01, RCPN 55, a year from 1976 to 2025 and a known book type', function () {
+    it('uses acervo 01, RCPN 55, a year from 1976 to the current one and a known book type', function () {
+        $current = (int) gmdate('Y');
         for ($i = 0; $i < 200; $i++) {
             $value = Certidao::generate();
-            expect($value)->toMatch('/^\d{6}0155(19[7-9]\d|20[0-2]\d)[123457]\d{17}$/');
+            expect($value)->toMatch('/^\d{6}0155\d{4}[123457]\d{17}$/');
             $year = (int) substr($value, 10, 4);
             expect($year)->toBeGreaterThanOrEqual(1976)
-                ->and($year)->toBeLessThanOrEqual(2025)
+                ->and($year)->toBeLessThanOrEqual($current)
                 ->and(Certidao::validateValue($value)->meta?->type)->not->toBeNull();
         }
     });
 
     it('builds the matrícula from the random draws, in layout order', function () {
         $calls = certidaoDraws([
-            ...certidaoDigits('123456'), // registry office
-            2001,                        // year
-            3,                           // book type '4' (death)
-            ...certidaoDigits('98765'),  // book
-            ...certidaoDigits('432'),    // sheet
-            ...certidaoDigits('1098765'), // term
+            ...certidaoDigits('123456'), // cartório
+            2001,                        // ano
+            3,                           // tipo de livro '4' (óbito)
+            ...certidaoDigits('98765'),  // livro
+            ...certidaoDigits('432'),    // folha
+            ...certidaoDigits('1098765'), // termo
         ]);
         $value = Certidao::generate();
         expect($value)->toBe(certidaoWithCheckDigits('123456015520014987654321098765'))
@@ -68,7 +69,7 @@ describe('Certidao::generate()', function () {
             ->and($calls[0])->toBe(23);
     });
 
-    it('draws the year from 1976 to 2025 and the book type from the six known ones', function () {
+    it('draws the year from 1976 to the current UTC year and the book type from the six known ones', function () {
         $ranges = [];
         Random::useSource(function (int $min, int $max) use (&$ranges): int {
             $ranges[] = [$min, $max];
@@ -76,12 +77,13 @@ describe('Certidao::generate()', function () {
             return $min;
         });
         expect(Certidao::generate())->toStartWith('000000015519761');
-        expect($ranges[6])->toBe([1976, 2025])
+        $current = (int) gmdate('Y');
+        expect($ranges[6])->toBe([1976, $current])
             ->and($ranges[7])->toBe([0, 5]);
 
         Random::useSource(fn (int $min, int $max): int => $max);
         $last = Certidao::generate();
-        expect($last)->toStartWith('999999015520257')
+        expect($last)->toStartWith('9999990155' . $current . '7')
             ->and(Certidao::validateValue($last)->meta?->type)->toBe('other');
     });
 
